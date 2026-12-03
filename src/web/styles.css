@@ -871,7 +871,7 @@ main[data-settling] { visibility: hidden; }
 
 /* ── The wall display (/wall): a screenful read from across a room. Nothing on it is for pointing at but what `touch` lists,
    so the cards take no pointer; a touch anywhere else only holds the page. wall.tsx scales the whole page to the screen. */
-.wd { color: var(--foreground); background: var(--background); }
+.wd { color: var(--foreground); background: var(--background); touch-action: pan-y; }   /* a sideways swipe is the wall's, to turn the page, never the browser's */
 .wd-idle, .wd-idle * { cursor: none !important; }
 .wd-stage { position: absolute; inset: 0; pointer-events: none; }
 .wd-body { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; justify-content: center; min-height: calc(100dvh / var(--wd-scale, 1)); padding: 32px 44px 44px; transform: scale(var(--wd-scale, 1)); transform-origin: 0 0; }

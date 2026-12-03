@@ -5,6 +5,10 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+
+- A swipe sideways on the wall display turns to the next page or the one before, as the dots do. A tap or a press still only holds the page, and a pinned or takeover page doesn't move. The wall takes the swipe itself (`touch-action: pan-y`), so the browser doesn't go back a page instead.
+
 ## [0.8.3] - 2026-12-02
 
 ### Fixed

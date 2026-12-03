@@ -5,7 +5,7 @@ import { Config } from '../src/server/config.ts';
 import { check } from '../src/server/site.ts';
 import { registry } from '../src/integrations/index.ts';
 import { ACTIVITY_HOLD, clockAt, judge, PRESENCE_HOLD, peopleOf, Presses, wallMayPress, wallPages, wallReads, wallView, wallViews, wallWidgets, type Mind } from '../src/server/wall.ts';
-import { CALM, nextPage, stayFor } from '../src/web/wall-turn.ts';
+import { CALM, nextPage, prevPage, stayFor, swipeOf } from '../src/web/wall-turn.ts';
 import type { Card } from '../src/shared/cards.ts';
 import { wallCell } from '../src/web/grid.ts';
 
@@ -220,6 +220,20 @@ test('the screen takes turns calmly: each page at least 30s, a lost page leaves 
   assert.equal(stayFor({ ...base, n: 0, pages: [0, 1], calm: true, held: 1000 + 120_000 }), 120_000, 'a touch holds it');
   assert.equal(stayFor({ ...base, n: -1, pages: [], calm: true }), null, 'the default page stays while nothing else may show');
   assert.equal(stayFor({ ...base, n: -1, pages: [2], calm: true }), CALM);
+});
+
+test('a swipe sideways turns the page either way; a tap, a held press or a drag up and down doesn\'t', () => {
+  assert.equal(prevPage(2, [0, 2, 3]), 0);
+  assert.equal(prevPage(0, [0, 2, 3]), 3, 'back from the first goes round to the last');
+  assert.equal(prevPage(1, [0, 2]), 0, 'from a page that may no longer show, back to the one before that may');
+  assert.equal(prevPage(-1, []), -1, 'nothing may show: the default page');
+  const at = { x: 300, y: 400, t: 0 };
+  assert.equal(swipeOf(at, { x: 120, y: 420, t: 250 }), 1, 'to the left: the next page');
+  assert.equal(swipeOf(at, { x: 480, y: 380, t: 250 }), -1, 'to the right: the one before');
+  assert.equal(swipeOf(at, { x: 304, y: 402, t: 120 }), 0, 'a tap');
+  assert.equal(swipeOf(at, { x: 260, y: 400, t: 200 }), 0, 'too short to mean it');
+  assert.equal(swipeOf(at, { x: 220, y: 600, t: 300 }), 0, 'mostly up and down');
+  assert.equal(swipeOf(at, { x: 100, y: 400, t: 1500 }), 0, 'too slow: a finger resting and sliding off');
 });
 
 // ── the config, and what a paired screen may read and press ───────────────────────────────────────────────────────

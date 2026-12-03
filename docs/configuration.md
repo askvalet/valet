@@ -865,7 +865,7 @@ showing the headline.
 A full-screen page at `/wall` for a wall tablet or a spare monitor: the time and weather large across the top, then the
 cards you choose, sized to fill the screen. It's its own page, written like `layout`, so the main page doesn't change
 what it shows. No chat, no ⌘K, no links, whoever is signed in; the only things that can be pressed are the controls of the
-cards `touch` lists. Left out, it shows the main page's services and what's playing or downloading.
+cards `touch` lists. A swipe sideways turns the page, as the dots at the bottom do. Left out, it shows the main page's services and what's playing or downloading.
 
 ```yaml
 wall:

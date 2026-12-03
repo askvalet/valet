@@ -13,7 +13,7 @@ import { WeatherGlyph } from './home-cards.tsx';
 import { dress, useDark, useHeld, useLive, wallScreen, Walls, type Page, type Size } from './app.tsx';
 import { Scene, sceneFor, useStill } from './scene.tsx';
 import { Touch } from './touch.ts';
-import { nextPage, stayFor } from './wall-turn.ts';
+import { nextPage, prevPage, stayFor, swipeOf } from './wall-turn.ts';
 import { gridVars, wallCell } from './grid.ts';
 
 type Section = Page['sections'][number];
@@ -200,6 +200,17 @@ export default function WallScreen() {
   const [busy, setBusy] = useState(false), calmed = useRef<ReturnType<typeof setTimeout>>(undefined);
   const touch = () => { if (!wall) return; setHeld(Date.now() + wall.pause); setBusy(true); clearTimeout(calmed.current); calmed.current = setTimeout(() => setBusy(false), 5000); };
   useEffect(() => () => clearTimeout(calmed.current), []);
+  // a swipe sideways turns the page, as the dots do; a tap or a press only holds it. Not while one page is pinned or
+  // taking over, not with only one page to show, and not from a `touch` control, so dragging the thermostat's ring
+  // sideways doesn't turn the page too
+  const down = useRef<{ x: number; y: number; t: number } | null>(null);
+  const start = (e: React.PointerEvent) => { touch(); down.current = e.isPrimary && !(e.target as Element).closest('.wd-touch') ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; };
+  const end = (e: React.PointerEvent) => {
+    const from = down.current; down.current = null;
+    if (!from || !e.isPrimary || pinned >= 0 || taken !== NONE || may.length < 2) return;
+    const way = swipeOf(from, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+    if (way) setTurn({ n: way > 0 ? nextPage(at, may) : prevPage(at, may), since: Date.now() });
+  };
   const paused = held > Date.now();
   useEffect(() => { if (held <= Date.now()) return; const t = setTimeout(() => setHeld(0), held - Date.now()); return () => clearTimeout(t); }, [held]);
   // a page that takes over (a `when` with `takeover`) interrupts the turn and gives it back where it was, for its full time
@@ -278,7 +289,7 @@ export default function WallScreen() {
   if (gone) return <div className="wd fixed inset-0"><p className="wd-gone">{label('noScreen')}</p></div>;
   if (!page || !wall) return null;
   return (
-    <div className={cn('wd fixed inset-0 overflow-hidden', idle && 'wd-idle')} onPointerDown={touch}>
+    <div className={cn('wd fixed inset-0 overflow-hidden', idle && 'wd-idle')} onPointerDown={start} onPointerUp={end} onPointerCancel={() => { down.current = null; }}>
       {walls.length > 0 && <Walls list={walls} every={page.appearance.rotate} />}
       {scene && <Scene name={scene} theme={dark ? 'dark' : 'light'} tab="" />}
       <div ref={stage} className="wd-stage" data-view={view || undefined} style={{ '--wd-scale': scale } as React.CSSProperties}>
