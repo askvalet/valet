@@ -5,9 +5,11 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
 ### Added
 
-- A swipe sideways on the wall display turns to the next page or the one before, as the dots do. A tap or a press still only holds the page, and a pinned or takeover page doesn't move. The wall takes the swipe itself (`touch-action: pan-y`), so the browser doesn't go back a page instead.
+- A swipe sideways on the wall display turns to the next page or the one before, as the dots do. A tap or a press still only holds the page, a pinned or takeover page doesn't move, and dragging a `touch` control such as the thermostat's ring isn't taken for a swipe. The wall takes the swipe itself (`touch-action: pan-y`), so the browser doesn't go back a page instead. ([#42](https://github.com/askvalet/valet/pull/42))
 
 ## [0.8.3] - 2026-12-02
 
@@ -435,7 +437,8 @@ From an audit before the first release. Everyone signed in has to sign in once m
 - 3D models of the home and the PC, cameras, a thermostat and a calendar.
 - MCP servers as assistant tools, and single-file community integrations.
 
-[Unreleased]: https://github.com/askvalet/valet/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/askvalet/valet/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/askvalet/valet/compare/v0.8.3...v0.9.0
 [0.8.3]: https://github.com/askvalet/valet/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/askvalet/valet/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/askvalet/valet/compare/v0.8.0...v0.8.1
