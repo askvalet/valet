@@ -28,7 +28,7 @@ export default defineIntegration({
       if (lib && Date.now() - lib.at < 300_000) return lib;
       const [allShows, allFilms]: any[][] = await Promise.all([cfg.sonarr ? get(cfg.sonarr, "series") : [], cfg.radarr ? get(cfg.radarr, "movie") : []]);
       // keep only what lookups use: a big library's full payload is many MB
-      const poster = (images: any[]) => [{ coverType: 'poster', remoteUrl: images?.find((i: any) => i.coverType === 'poster')?.remoteUrl }];
+      const poster = (images: any[]) => { const p = images?.find((i: any) => i.coverType === 'poster'); return [{ coverType: 'poster', remoteUrl: p?.remoteUrl, url: p?.url }]; };
       const shows = allShows.map(s => ({ id: s.id, title: s.title, year: s.year, monitored: s.monitored, statistics: { episodeFileCount: s.statistics?.episodeFileCount, episodeCount: s.statistics?.episodeCount }, images: poster(s.images) }));
       const films = allFilms.map(m => ({ id: m.id, title: m.title, year: m.year, monitored: m.monitored, hasFile: m.hasFile, images: poster(m.images) }));
       return (lib = { shows, films, at: Date.now() });
@@ -38,12 +38,18 @@ export default defineIntegration({
       const score = (t: string) => norm(t) === q ? 2 : norm(t).includes(q) ? 1 : 0;
       return [
         ...l.shows.filter(s => score(s.title)).map(s => ({ kind: 'show' as const, id: s.id, title: s.title, year: s.year, score: score(s.title),
-          have: s.statistics?.episodeFileCount ?? 0, of: s.statistics?.episodeCount ?? 0, monitored: s.monitored, image: img(s.images) })),
+          have: s.statistics?.episodeFileCount ?? 0, of: s.statistics?.episodeCount ?? 0, monitored: s.monitored, image: img(s.images, 'poster', 'sonarr', s.id) })),
         ...l.films.filter(m => score(m.title)).map(m => ({ kind: 'movie' as const, id: m.id, title: m.title, year: m.year, score: score(m.title),
-          have: m.hasFile ? 1 : 0, of: 1, monitored: m.monitored, image: img(m.images) })),
+          have: m.hasFile ? 1 : 0, of: 1, monitored: m.monitored, image: img(m.images, 'poster', 'radarr', m.id) })),
       ].sort((a, b) => b.score - a.score).slice(0, 6);
     }
-    const img = (images: any[] = [], type = 'poster') => images.find(i => i.coverType === type)?.remoteUrl?.replace(/(image\.tmdb\.org\/t\/p)\/original\//, `$1/${type === 'fanart' ? 'w780' : 'w342'}/`);
+    // the artwork's own address when the arr knows one; otherwise the copy it keeps itself, which needs its key, so through
+    // Valet (image() below). Sonarr often has only that for a series whose artwork came from TheTVDB (#43)
+    const img = (images: any[] = [], type: 'poster' | 'fanart' = 'poster', app?: 'sonarr' | 'radarr', id?: unknown) => {
+      const i = images.find(i => i.coverType === type);
+      if (i?.remoteUrl) return i.remoteUrl.replace(/(image\.tmdb\.org\/t\/p)\/original\//, `$1/${type === 'fanart' ? 'w780' : 'w342'}/`) as string;
+      return i && app && cfg[app] && Number.isInteger(id) && (id as number) > 0 ? ctx.image(`${app}-${id}-${type}`) : undefined;
+    };
     const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     // what's downloaded goes straight to watching it; without Plex's address, to the app that holds it
     const ready = (title: string, href: string, from: string) => cfg.plex ? { label: 'Open in Plex', href: `${cfg.plex.replace(/\/$/, '')}/web/index.html#!/search?query=${encodeURIComponent(title)}` } : { label: `Open in ${from}`, href };
@@ -55,7 +61,7 @@ export default defineIntegration({
         const web = (cfg.sonarr.href ?? cfg.sonarr.url).replace(/\/$/, '');
         for (const e of eps) out.push({ at: e.airDateUtc, kind: 'episode', have: e.hasFile, title: e.series?.title ?? e.title,
           subtitle: `S${String(e.seasonNumber).padStart(2, '0')}E${String(e.episodeNumber).padStart(2, '0')}${e.title ? ` · ${e.title}` : ''}`,
-          image: img(e.series?.images), backdrop: img(e.series?.images, 'fanart'), href: `${web}/series/${e.series?.titleSlug ?? ''}`, badge: e.hasFile ? 'Ready' : when(e.airDateUtc), cta: e.hasFile ? ready(e.series?.title ?? e.title, `${web}/series/${e.series?.titleSlug ?? ''}`, 'Sonarr') : undefined });
+          image: img(e.series?.images, 'poster', 'sonarr', e.seriesId ?? e.series?.id), backdrop: img(e.series?.images, 'fanart', 'sonarr', e.seriesId ?? e.series?.id), href: `${web}/series/${e.series?.titleSlug ?? ''}`, badge: e.hasFile ? 'Ready' : when(e.airDateUtc), cta: e.hasFile ? ready(e.series?.title ?? e.title, `${web}/series/${e.series?.titleSlug ?? ''}`, 'Sonarr') : undefined });
       }
       if (cfg.radarr) {
         const films = await get(cfg.radarr, `calendar?start=${day(-1)}&end=${day(days * 2)}`);
@@ -64,7 +70,7 @@ export default defineIntegration({
           const at = [m.digitalRelease, m.physicalRelease].filter(Boolean).sort().find(d => d >= day(-1)) ?? m.digitalRelease ?? m.inCinemas;
           if (!at) continue;
           out.push({ at, kind: 'movie', have: m.hasFile, title: m.title, subtitle: `${m.year ?? ''} · Movie`.replace(/^ · /, ''),
-            image: img(m.images), backdrop: img(m.images, 'fanart'), href: `${web}/movie/${m.titleSlug ?? m.tmdbId}`, badge: m.hasFile ? 'Ready' : when(at), cta: m.hasFile ? ready(m.title, `${web}/movie/${m.titleSlug ?? m.tmdbId}`, 'Radarr') : undefined });
+            image: img(m.images, 'poster', 'radarr', m.id), backdrop: img(m.images, 'fanart', 'radarr', m.id), href: `${web}/movie/${m.titleSlug ?? m.tmdbId}`, badge: m.hasFile ? 'Ready' : when(at), cta: m.hasFile ? ready(m.title, `${web}/movie/${m.titleSlug ?? m.tmdbId}`, 'Radarr') : undefined });
         }
       }
       return out.sort((a, b) => a.at.localeCompare(b.at));
@@ -141,6 +147,19 @@ export default defineIntegration({
               card: { type: 'shelf', title: 'Coming up', icon: 'film', aspect: 'poster', items: list.map(({ at, kind, have, ...s }) => s), empty: 'Nothing scheduled' } };
           },
         },
+      },
+      // the arr's own copy of a poster or backdrop: the smaller one it makes for posters, the whole backdrop (its small
+      // ones are too small to fill a card)
+      async image(ref) {
+        const m = /^(sonarr|radarr)-([1-9]\d{0,9})-(poster|fanart)$/.exec(ref), s = m && cfg[m[1] as 'sonarr' | 'radarr'];
+        if (!m || !s) throw new Error('bad image ref');
+        const cover = (name: string) => ctx.http<Response>(`${s.url.replace(/\/$/, '')}/api/v3/mediacover/${m[2]}/${name}.jpg`, { as: 'response', headers: { 'X-Api-Key': s.apiKey }, timeout: 10_000 });
+        if (m[3] === 'fanart') return cover('fanart');
+        // an arr that couldn't resize keeps only the original
+        const small = await cover('poster-500');
+        if (small.status !== 404) return small;
+        await small.body?.cancel();
+        return cover('poster');
       },
     };
   },

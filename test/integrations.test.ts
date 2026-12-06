@@ -440,6 +440,27 @@ test('arr: episodes and movies come out in date order with friendly days', async
   assert.equal(card.items[1].backdrop, 'https://artworks.thetvdb.com/banners/fanart/original/1.jpg');   // only TMDB has sized copies
 });
 
+test('arr: a poster with only the arr\'s own copy comes through Valet, with the key kept server-side (#43)', async () => {
+  const soon = new Date(noonIn(2)).toISOString(), seen: [string, string][] = [];
+  const a = make(arr, { sonarr: { url: 'http://s/', apiKey: 'k' }, radarr: { url: 'http://r', apiKey: 'j' } }, fake((url, init: any) => {
+    if (url.includes('/mediacover/')) { seen.push([url, init.headers['X-Api-Key']]); return new Response('img', { status: url.endsWith('/poster-500.jpg') && url.startsWith('http://r') ? 404 : 200 }); }
+    return url.startsWith('http://s')
+      ? [{ airDateUtc: soon, seasonNumber: 1, episodeNumber: 1, hasFile: false, seriesId: 7, series: { id: 7, title: 'Show', images: [{ coverType: 'poster', url: '/MediaCover/7/poster.jpg?lastWrite=1' }, { coverType: 'fanart', url: '/MediaCover/7/fanart.jpg' }] } }]
+      : [{ id: 9, title: 'Film', digitalRelease: soon, hasFile: false, images: [{ coverType: 'poster', url: '/MediaCover/9/poster.jpg' }] }];
+  }));
+  const card: any = await a.widgets.upcoming.fetch();
+  valid(card);
+  const show = card.items.find((i: any) => i.title === 'Show'), film = card.items.find((i: any) => i.title === 'Film');
+  assert.deepEqual([show.image, show.backdrop, film.image, film.backdrop], ['/img/sonarr-7-poster', '/img/sonarr-7-fanart', '/img/radarr-9-poster', undefined]);
+  assert.equal((await a.image!('sonarr-7-poster')).status, 200);
+  await a.image!('sonarr-7-fanart');
+  assert.equal((await a.image!('radarr-9-poster')).status, 200, 'no small copy: the original');
+  assert.deepEqual(seen, [['http://s/api/v3/mediacover/7/poster-500.jpg', 'k'], ['http://s/api/v3/mediacover/7/fanart.jpg', 'k'], ['http://r/api/v3/mediacover/9/poster-500.jpg', 'j'], ['http://r/api/v3/mediacover/9/poster.jpg', 'j']]);
+  for (const bad of ['sonarr-7-poster/../x', 'lidarr-1-poster', 'sonarr-0-poster', 'sonarr-7-banner', '../sonarr-7-poster']) await assert.rejects(async () => a.image!(bad), /bad image ref/, bad);
+  const only = make(arr, { radarr: { url: 'http://r', apiKey: 'j' } }, fake(() => []));
+  await assert.rejects(async () => only.image!('sonarr-7-poster'), /bad image ref/, 'no Sonarr configured');
+});
+
 test('home assistant schedule: next time rolls to tomorrow, and shows as a live ring when close', async () => {
   const t = (mins: number) => new Date(Date.now() + mins * 60_000).toISOString();
   const states = [
