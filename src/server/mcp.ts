@@ -7,6 +7,15 @@ import type { Config } from './config.ts';
 interface Entry { client?: MCPClient; tools: ToolSet; readOnly: Set<string>; at: number; error?: string }
 const TTL = 10 * 60_000;
 
+/** The tools Valet runs without asking: the ones you list under `readOnly`. A server's own `readOnlyHint` counts only with
+ *  `trustHints`, since it's the server's word and Valet can't check it. `unlisted` are the tools that mark themselves
+ *  read-only but aren't counted, so a config that used to rely on the hint can see what changed. */
+export function readOnlyOf(tools: { name: string; annotations?: { readOnlyHint?: boolean } }[], s: { readOnly: string[]; trustHints: boolean }) {
+  const hinted = tools.filter(t => t.annotations?.readOnlyHint === true).map(t => t.name);
+  const readOnly = new Set(tools.filter(t => s.readOnly.includes(t.name) || (s.trustHints && hinted.includes(t.name))).map(t => t.name));
+  return { readOnly, unlisted: hinted.filter(n => !readOnly.has(n)) };
+}
+
 export function mcpTools(config: Config, acting = true) {
   const cache = new Map<string, Entry>();
 
@@ -16,7 +25,8 @@ export function mcpTools(config: Config, acting = true) {
     try {
       const client = old?.client ?? await createMCPClient({ transport: { type: s.transport, url: s.url, headers: s.headers } });
       const defs = await client.listTools();
-      const readOnly = new Set(defs.tools.filter(t => t.annotations?.readOnlyHint || s.readOnly.includes(t.name)).map(t => t.name));
+      const { readOnly, unlisted } = readOnlyOf(defs.tools, s);
+      if (unlisted.length && !old) console.log(`[mcp:${id}] marked read-only by the server but not under readOnly, so they ${s.access === 'control' ? 'ask first' : "aren't offered"}: ${unlisted.join(', ')}. List the ones you've checked under readOnly, or set trustHints: true to take the server's word`);
       // read-only Valet offers only an MCP server's read-only tools, whatever its access says
       const offered = s.access === 'control' && acting ? defs.tools : defs.tools.filter(t => readOnly.has(t.name));
       const tools = client.toolsFromDefinitions({ ...defs, tools: offered }) as ToolSet;

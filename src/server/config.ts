@@ -231,14 +231,15 @@ const Section = z.object({
   favorites: z.array(z.string()).min(1).optional(),   // on the overview, a status card shows only these services (and whatever's down), with a link to the rest
 }).strict();
 
-// An MCP server whose tools the assistant may use. `access: read` offers only the tools the server marks read-only
-// (plus any listed in readOnly); `control` offers all of them, and anything not read-only asks the person first.
+// An MCP server whose tools the assistant may use. `access: read` offers only the tools listed in readOnly (and the ones
+// the server marks read-only, with trustHints); `control` offers all of them, and anything not read-only asks the person first.
 export const McpServer = z.object({
   url: z.string().url(),
   transport: z.enum(['http', 'sse']).default('http'),
   headers: z.record(z.string(), z.string()).optional(),
   access: Access.default('read'),
   readOnly: z.array(z.string()).default([]),
+  trustHints: z.boolean().default(false),     // take the server's readOnlyHint as if each such tool were listed in readOnly
   name: z.string().optional(),
 }).strict();
 

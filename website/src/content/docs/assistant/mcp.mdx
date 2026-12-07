@@ -23,18 +23,18 @@ Every result goes through the [redactor](/security/secrets/), since headers can 
 
 ## Access
 
-MCP access is simpler than integration access, because an MCP tool doesn't declare `read`, `write` or `control`. All it can do is mark itself read-only.
+MCP access is simpler than integration access, because an MCP tool doesn't declare `read`, `write` or `control`. You say which of its tools are read-only.
 
 | `access` | What's offered |
 |---|---|
 | `none` | Nothing. |
-| `read` | Only tools marked read-only. |
+| `read` | Only read-only tools. |
 | `write` | The same as `read`. There's no write level for MCP tools. |
 | `control` | Every tool. Anything not read-only asks first. |
 
 `read` is the default.
 
-A tool counts as read-only if the server sets `readOnlyHint`, or if you list it under `readOnly`:
+A tool counts as read-only when you list it under `readOnly`:
 
 ```yaml
 mcp:
@@ -43,9 +43,13 @@ mcp:
     readOnly: [search, get_page]
 ```
 
+A server can mark its own tools read-only too (`readOnlyHint`), but Valet goes by that only with `trustHints: true`, because
+it's the server's word and Valet can't check it. Without it, the tools a server marks read-only but you haven't listed are
+named in Valet's log when it connects, so you can check them and list the ones you want.
+
 ## What to watch
 
-- **`readOnlyHint` is the server's word.** Valet can't check it. A server that wrongly marks a tool read-only gets it run with no approval. With a server you don't trust, leave it at `read` and don't rely on the hint: list nothing, and check what its tools really do.
+- **A read-only tool runs without asking.** List only tools you've checked, and set `trustHints` only for a server you trust: one that wrongly marks a tool read-only gets it run with no approval.
 - **Web search stays in the chat.** `web_search` and `web_read` are never offered to a client. It has a search of its own, and Valet doesn't fetch pages or spend your searches for it.
 - **Read tools can return anything.** An MCP result is untrusted text, like a document or a feed.
 - **The approval card shows the input.** Valet doesn't know what an MCP tool will do, so the card can't say it in plain words.
@@ -62,6 +66,7 @@ mcp:
 | `headers` | none | Sent with each request. Use `${NAME}` for secrets. |
 | `access` | `read` | `none`, `read`, `write` or `control`. |
 | `readOnly` | `[]` | Tool names to treat as read-only. |
+| `trustHints` | `false` | Treat the tools the server marks read-only as if they were listed in `readOnly`. |
 | `name` | none | A friendly name, shown to the model. |
 
 ## Valet as an MCP server
