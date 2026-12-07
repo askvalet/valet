@@ -5,6 +5,17 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-06
+
+### Security
+
+- **MCP tools run without asking only if you list them.** A connected MCP server could mark any of its tools read-only (`readOnlyHint`), and Valet took its word: the tool was offered under `access: read` and ran with no approval. Now only the tools under that server's `readOnly` count, unless you set `trustHints: true` for a server you trust. If you relied on the hints, Valet's log names the tools that changed when it connects (`[mcp:<server>] marked read-only by the server but not under readOnly…`): list the ones you've checked under `readOnly`. (GHSA-4q7v-3j4r-pq2j, reported by Magnus Hedemark)
+- **Taking someone off the OIDC allow list ends their sessions.** `auth.oidc.allow` was checked only at sign-in, so a session already issued lasted its full `sessionDays` (30 by default) after the person was removed. Valet now checks it on every request, keeps each person who signs in through SSO in `data/sso.json` with their own session version, and `user signout <name>` ends one person's sessions within seconds without a restart. Everyone signed in through SSO signs in once more after upgrading. (GHSA-gqgj-mw9v-73pg, reported by Magnus Hedemark)
+
+### Changed
+
+- Dependency updates: Lucide 1.84, the AI SDK's MCP client, Blossom Carousel 1.8.1, and Astro 7.4.13 for the docs site.
+
 ## [0.9.1] - 2026-12-06
 
 ### Fixed
@@ -443,7 +454,8 @@ From an audit before the first release. Everyone signed in has to sign in once m
 - 3D models of the home and the PC, cameras, a thermostat and a calendar.
 - MCP servers as assistant tools, and single-file community integrations.
 
-[Unreleased]: https://github.com/askvalet/valet/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/askvalet/valet/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/askvalet/valet/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/askvalet/valet/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/askvalet/valet/compare/v0.8.3...v0.9.0
 [0.8.3]: https://github.com/askvalet/valet/compare/v0.8.2...v0.8.3
