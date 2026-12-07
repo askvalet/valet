@@ -31,7 +31,7 @@ node dist/server.js config schema > valet.schema.json      # JSON schema of the 
 node dist/server.js doctor [--json] [--send-test]           # what's wrong with this install, and how to fix each thing
 node dist/server.js init [--docker <url>] [--print] [--force]   # a first config.yaml from the containers running here
 node dist/server.js import <homepage|homarr|dashy|heimdall> <path> [--out <file>] [--env <file>] [--force]
-node dist/server.js user add|passwd|remove|signout <name>   # local accounts (asks for the password)
+node dist/server.js user add|passwd|remove|signout <name>   # local accounts (asks for the password); signout also ends an OIDC person's sessions
 node dist/server.js user list                               # every account: an owner, or which profile
 node dist/server.js new-integration <name> [--full]         # scaffold a plugin in data/integrations/
 node dist/server.js check-integration <file>                # run a plugin against the sample it carries
@@ -349,7 +349,7 @@ layout:
 | Option | Default | |
 |---|---|---|
 | `mode` | `none` | `none`, `local` (built-in accounts), `proxy` (trust a sign-in proxy's user header) or `oidc` (OpenID Connect) |
-| `oidc` | — | for `mode: oidc`: `issuer`, `clientId`, `clientSecret`, `name` (on the button), `claim` (`preferred_username`), `scope`, `allow` (names or emails; empty: anyone the provider admits), `redirectUrl`. Register `https://<valet>/api/auth/oidc/callback` at the provider |
+| `oidc` | — | for `mode: oidc`: `issuer`, `clientId`, `clientSecret`, `name` (on the button), `claim` (`preferred_username`), `scope`, `allow` (names or emails; empty: anyone the provider admits; checked on every request, so taking someone off it and restarting ends their sessions), `redirectUrl`. Register `https://<valet>/api/auth/oidc/callback` at the provider |
 | `trustNetwork` | `false` | with `mode: none`, Valet is read-only unless this is true (only your VPN/tailnet or a sign-in proxy reaches it) |
 | `sessionDays` | `30` | how long "keep me signed in" lasts |
 | `secureCookie` | `true` | `false` only when serving over plain http |
@@ -681,8 +681,9 @@ Each entry is an MCP server whose tools the assistant may use, under the same ru
 | `url` | required | |
 | `transport` | `http` | or `sse` |
 | `headers` | none | e.g. `{ Authorization: "Bearer ${TOKEN}" }` |
-| `access` | `read` | `read` offers only tools the server marks read-only; `control` offers all, and anything not read-only asks first; `none` turns it off |
-| `readOnly` | `[]` | tool names to treat as read-only even if the server doesn't mark them |
+| `access` | `read` | `read` offers only read-only tools; `control` offers all, and anything not read-only asks first; `none` turns it off |
+| `readOnly` | `[]` | tool names to treat as read-only: they run without asking |
+| `trustHints` | `false` | also treat the tools the server marks read-only (`readOnlyHint`) as read-only. Off, Valet's log names them when it connects |
 | `name` | the key | |
 
 ## `mcpServer`

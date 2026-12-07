@@ -37,7 +37,7 @@ provider.post('/token', async c => {
   const auth = Buffer.from(c.req.header('authorization')!.slice(6), 'base64').toString();
   if (auth !== 'valet:s3cret') return c.json({ error: 'invalid_client' }, 401);
   const now = Math.floor(Date.now() / 1000);
-  return c.json({ id_token: idToken({ iss: issuer, aud: 'valet', sub: '1', preferred_username: who, email: `${who}@example.com`, nonce: seen.nonce, iat: now, exp: now + 300 }) });
+  return c.json({ id_token: idToken({ iss: issuer, aud: 'valet', sub: `id-${who}`, preferred_username: who, email: `${who}@example.com`, email_verified: true, nonce: seen.nonce, iat: now, exp: now + 300 }) });
 });
 const server = serve({ fetch: provider.fetch, port: 0, hostname: '127.0.0.1' });
 await new Promise(r => server.once('listening', r));
@@ -87,8 +87,56 @@ test('oidc: start → provider → callback signs in; a wrong state, a stranger 
   assert.equal(refused.status, 403);
   assert.match(await refused.text(), /mallory isn't on the allow list/);
   assert.equal(tokenCalls, 2);
-  server.close();
 });
+
+// one trip through the provider as `name`, back with Valet's session cookie
+const signIn = async (app: Hono, name: string) => {
+  who = name;
+  const s = await app.request('/api/auth/oidc/start', { headers: { host: 'valet.test' } });
+  const cb = new URL((await provider.request(s.headers.get('location')!)).headers.get('location')!);
+  const done = await app.request(cb.pathname + cb.search, { headers: { host: 'valet.test', cookie: cookies(s) } });
+  assert.equal(done.status, 302, await done.text());
+  return done.headers.getSetCookie().map(c => c.split(';')[0]).find(c => c.startsWith('valet_session='))!;
+};
+const sso = async (allow: string[]) => {
+  const app = new Hono();
+  const guard = await setupAuth(app, Config.parse({ auth: { mode: 'oidc', secureCookie: false, oidc: { issuer, clientId: 'valet', clientSecret: 's3cret', allow } } }));
+  app.use('/api/*', guard);
+  app.get('/api/x', c => c.text('ok'));
+  return { app, x: (cookie: string) => app.request('/api/x', { headers: { cookie } }).then(r => r.status) };
+};
+
+test('oidc: a session ends when its person leaves the allow list or is signed out, and others keep theirs (GHSA-gqgj-mw9v-73pg)', async () => {
+  const { userCommand } = await import('../src/server/auth.ts');
+  const { readFile } = await import('node:fs/promises');
+  const before = await sso(['alice', 'bob@example.com', 'carol']);
+  const alice = await signIn(before.app, 'alice'), carol = await signIn(before.app, 'carol');
+  assert.deepEqual([await before.x(alice), await before.x(carol)], [200, 200]);
+  // bob is let in by his email, which the provider vouches for
+  const bob = await signIn(before.app, 'bob');
+  assert.equal(await before.x(bob), 200);
+  const kept = JSON.parse(await readFile(join(process.env.VALET_DATA!, 'sso.json'), 'utf8'));
+  assert.deepEqual(kept.find((a: any) => a.name === 'bob'), { ...kept.find((a: any) => a.name === 'bob'), iss: issuer, sub: 'id-bob', email: 'bob@example.com', version: 1 });
+
+  // alice is taken off the list and Valet restarts: her cookie, still signed and unexpired, no longer works
+  const after = await sso(['bob@example.com', 'carol']);
+  assert.deepEqual([await after.x(alice), await after.x(bob), await after.x(carol)], [401, 200, 200]);
+
+  // carol is signed out from the command line, while Valet runs: only her sessions end
+  const quiet = console.log; console.log = () => {};
+  try { assert.equal(await userCommand(['signout', 'Carol'], () => Config.parse({ auth: { mode: 'oidc', oidc: { issuer, clientId: 'valet', clientSecret: 's' } } })), 0); }
+  finally { console.log = quiet; }
+  await new Promise(r => setTimeout(r, 2100));   // it looks at the file every few seconds
+  assert.deepEqual([await after.x(carol), await after.x(bob)], [401, 200]);
+  assert.equal(await after.x(await signIn(after.app, 'carol')), 200, 'signing in again works');
+
+  // a cookie signed the old way, for someone with no account here, isn't enough
+  const { createHmac } = await import('node:crypto');
+  const key = await readFile(join(process.env.VALET_DATA!, 'secret'));
+  const body = Buffer.from(`dave|1|${Date.now() + 864e5}`).toString('base64url');
+  assert.equal(await after.x(`valet_session=${body}.${createHmac('sha256', key).update(`session\0${body}`).digest('base64url')}`), 401);
+});
+test.after(() => server.close());
 
 test('oidc: ID tokens with a bad signature, wrong audience or expiry are refused', async () => {
   const { verifyIdToken } = await import('../src/server/oidc.ts');

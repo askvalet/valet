@@ -90,6 +90,12 @@ Register `https://<your-valet>/api/auth/oidc/callback` as the redirect URL at yo
 
 `claim` picks which claim is the person's name, `preferred_username` by default; it's also the name `users` matches for a [profile](/start/people/), as the proxy's header is. `allow` takes names or emails. Set `redirectUrl` if Valet can't work out its own address behind an unusual proxy.
 
+A session lasts `sessionDays`, but Valet checks `allow` on every request, not just at sign-in. Take someone off it and restart
+Valet, and their sessions end. To sign one person out now without changing `allow`, run `node dist/server.js user signout <name>`
+(`docker exec valet node dist/server.js user signout sam`): it takes effect within a few seconds, and nobody else is signed out.
+Disabling someone at your provider stops them signing in again, but doesn't end a session they already have here: sign them
+out in Valet too. Valet keeps who has signed in, and their session version, in `data/sso.json`.
+
 ## Allowed hosts
 
 Valet answers only to the names it's meant to have. `localhost` and IP addresses always work. Any other name needs listing, or it gets a 421 with a message that says what to add.

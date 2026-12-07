@@ -6,10 +6,12 @@
 //   server log, so whoever reaches a fresh install first can't claim it.
 // proxy: an identity-aware proxy in front (Authelia, Authentik, Tailscale serve…) already signed the person in; trust
 //   its user header, but only from the proxy addresses you list.
-// oidc: sign in with an OpenID Connect provider (Authelia, Authentik, Keycloak, Pocket ID…); see oidc.ts.
+// oidc: sign in with an OpenID Connect provider (Authelia, Authentik, Keycloak, Pocket ID…); see oidc.ts. Each person who
+//   signs in gets a line in data/sso.json with their own session version, like a local account's, and every request
+//   checks the allow list again: taking someone off it (and restarting) or `user signout <name>` ends their sessions.
 // none: no sign-in at all (only for a page that nothing but you can reach).
 import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
@@ -26,7 +28,7 @@ const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, op
 const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 2 ** 20 };
 const COOKIE = 'valet_session';
 const DATA = resolve(process.env.VALET_DATA ?? 'data');
-const USERS = resolve(DATA, 'users.json'), SECRET = resolve(DATA, 'secret');
+const USERS = resolve(DATA, 'users.json'), SECRET = resolve(DATA, 'secret'), SSO = resolve(DATA, 'sso.json');
 
 interface User { name: string; hash: string; salt: string; version: number; created: string; p?: number }
 
@@ -38,12 +40,16 @@ async function verify(u: User, password: string) {
   return timingSafeEqual(h, Buffer.from(u.hash, 'base64'));
 }
 async function load(): Promise<User[]> { return JSON.parse(await readFile(USERS, 'utf8').catch(() => '[]')); }
-async function save(users: User[]) {
-  await mkdir(dirname(USERS), { recursive: true });
-  const tmp = `${USERS}.${process.pid}.tmp`;
+async function save(users: User[], file = USERS) {
+  await mkdir(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
-  await rename(tmp, USERS);
+  await rename(tmp, file);
 }
+/** Who has signed in through OpenID Connect: the provider's issuer and subject, a verified email if it gave one (for the
+ *  allow list), and the session version their cookies must carry. */
+interface SsoAccount { name: string; iss: string; sub: string; email?: string; version: number; seen: string }
+async function loadSso(): Promise<SsoAccount[]> { return JSON.parse(await readFile(SSO, 'utf8').catch(() => '[]')); }
 async function secret() {
   const s = await readFile(SECRET).catch(() => null);
   if (s?.length) return s;
@@ -76,6 +82,15 @@ async function listUsers(config: Config) {
 export async function userCommand(args: string[], config?: () => Config | Promise<Config>) {
   const [cmd, name] = args;
   if (cmd === 'list' && config) return listUsers(await config());
+  // SSO names come from the provider (an email, say), so they aren't held to a local account's rules
+  if (cmd === 'signout' && name && config && (await config()).auth.mode === 'oidc') {
+    const sso = await loadSso(), a = sso.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!a) throw new Error(`${name} hasn't signed in through SSO`);
+    a.version++;
+    await save(sso as any, SSO);
+    console.log(`signout: ${a.name} done (their next sign-in through your provider starts a new session)`);
+    return 0;
+  }
   if (!cmd || !name || !validName(name)) { console.log('usage: user list | user add|passwd|remove|signout <name>'); return 1; }
   const users = await load(), u = users.find(x => x.name === name);
   const ask = async () => {
@@ -137,13 +152,40 @@ export async function setupAuth(app: Hono, config: Config): Promise<MiddlewareHa
   }
 
   if (mode === 'oidc') {
-    const session = (c: Context) => parse(c)?.name ?? null;
-    app.get('/api/auth/me', c => { const u = session(c); return u ? c.json({ mode, user: { name: u } }) : c.json({ mode, user: null, provider: config.auth.oidc!.name }, 401); });
+    const { allowed, setupOidc } = await import('./oidc.ts');
+    const allow = config.auth.oidc!.allow;
+    // read again when the file changes (`user signout` writes it from another process), looked at every few seconds at most
+    let sso = await loadSso(), at = (await stat(SSO).catch(() => null))?.mtimeMs ?? 0, looked = Date.now();
+    const fresh = async () => {
+      if (Date.now() - looked < 2000) return;
+      looked = Date.now();
+      const m = (await stat(SSO).catch(() => null))?.mtimeMs ?? 0;
+      if (m !== at) { at = m; sso = await loadSso(); }
+    };
+    const account = (name: string) => sso.find(a => a.name.toLowerCase() === name.toLowerCase());
+    // the cookie's signature isn't enough: its version must be the account's, and the account still on the allow list.
+    // A cookie from before data/sso.json (Valet 0.9.1 and earlier) has no account, so it signs in again once
+    const session = async (c: Context) => {
+      const s = parse(c); if (!s) return null;
+      await fresh();
+      const a = account(s.name);
+      return a && a.version === s.version && allowed(allow, a.name, { email: a.email, email_verified: !!a.email }) ? s.name : null;
+    };
+    app.get('/api/auth/me', async c => { const u = await session(c); return u ? c.json({ mode, user: { name: u } }) : c.json({ mode, user: null, provider: config.auth.oidc!.name }, 401); });
     app.post('/api/auth/logout', c => { deleteCookie(c, COOKIE, { path: '/' }); return c.json({ ok: true }); });
-    const { setupOidc } = await import('./oidc.ts');
-    setupOidc(app, config, signFor('oidc-flow'), (c, name) => start(c, name, 1, true));
+    setupOidc(app, config, signFor('oidc-flow'), async (c, name, claims) => {
+      looked = 0; await fresh();
+      const iss = String(claims.iss ?? ''), sub = String(claims.sub ?? ''), email = claims.email_verified === true && typeof claims.email === 'string' ? claims.email : undefined;
+      let a = account(name);
+      if (!a) sso.push(a = { name, iss, sub, version: 1, seen: '' });
+      else if (a.iss !== iss || a.sub !== sub) Object.assign(a, { iss, sub, version: a.version + 1 });   // someone else has the name now: the last one's sessions end
+      Object.assign(a, { email, seen: new Date().toISOString() });
+      await save(sso as any, SSO);
+      at = (await stat(SSO).catch(() => null))?.mtimeMs ?? 0;
+      start(c, name, a.version, true);
+    });
     console.log(`auth: OpenID Connect via ${config.auth.oidc!.issuer}`);
-    return async (c, next) => { const u = session(c); if (!u) return c.json({ error: 'not signed in' }, 401); (c.set as any)('user', u); return next(); };
+    return async (c, next) => { const u = await session(c); if (!u) return c.json({ error: 'not signed in' }, 401); (c.set as any)('user', u); return next(); };
   }
 
   // ── local accounts

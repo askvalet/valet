@@ -28,7 +28,7 @@ export function nameOf(claim: string, claims: Record<string, unknown>) {
 export const allowed = (list: string[], name: string, claims: Record<string, unknown>) => !list.length || list.some(a => a.toLowerCase() === name.toLowerCase()
   || (claims.email_verified === true && a.toLowerCase() === String(claims.email ?? '').toLowerCase()));
 
-export function setupOidc(app: Hono, config: Config, sign: (body: string) => string, startSession: (c: Context, name: string) => void) {
+export function setupOidc(app: Hono, config: Config, sign: (body: string) => string, startSession: (c: Context, name: string, claims: Record<string, any>) => Promise<void>) {
   const o = config.auth.oidc as OidcConfig;
   const secure = config.auth.secureCookie, trusted = new Set(config.auth.proxy.trusted);
   let discovery: Promise<Discovery> | undefined, jwks: { at: number; keys: any[] } | undefined;
@@ -89,7 +89,7 @@ export function setupOidc(app: Hono, config: Config, sign: (body: string) => str
     if (!name) return fail(`the token has no "${o.claim}" claim`, 401);
     if (!allowed(o.allow, name, claims)) return fail(`${name} isn't on the allow list`, 403);
     deleteCookie(c, 'valet_oidc', { path: '/api/auth/oidc' });
-    startSession(c, name);
+    await startSession(c, name, claims);
     return c.redirect(backHere(flow.to));   // only back into this page
   });
 }
