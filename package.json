@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.107",
-    "@ai-sdk/mcp": "^2.0.99",
+    "@ai-sdk/mcp": "^2.0.107",
     "@ai-sdk/openai-compatible": "^3.0.92",
     "@ai-sdk/react": "^4.0.184",
     "@blossom-carousel/react": "1.8.0",
