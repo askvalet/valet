@@ -42,7 +42,7 @@
     "@ai-sdk/mcp": "^2.0.99",
     "@ai-sdk/openai-compatible": "^3.0.92",
     "@ai-sdk/react": "^4.0.184",
-    "@blossom-carousel/react": "1.8.0",
+    "@blossom-carousel/react": "1.8.1",
     "@fontsource-variable/geist": "^5.3.0",
     "@hono/node-server": "^2.1.6",
     "ai": "^7.0.154",
