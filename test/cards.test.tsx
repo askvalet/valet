@@ -116,6 +116,13 @@ test('now playing has no play button shape; a stalled download says so and what 
   assert.match(html({ type: 'media', items: [{ title: 'Film', state: 'buffering', icon: 'download', tags: ['Stalled'] }] }), /Stalled · nothing coming in/);   // an integration that says no more than its state
 });
 
+test('now playing rows (three or more streams) still say who is watching, ahead of the quality', () => {
+  const s = (user: string, device?: string, state = 'playing') => ({ title: `Film ${user}`, user, device, state, pct: .3, tags: ['1080p', 'Direct Play'] });
+  const out = html({ type: 'media', items: [s('Jim', 'Apple TV'), s('Ana', undefined, 'paused'), s('Lee', 'Roku')] });
+  assert.match(out, /Jim on Apple TV · 1080p · Direct Play/); assert.match(out, /Ana · Paused · 1080p/); assert.match(out, /Lee on Roku/);
+  assert.match(html({ type: 'media', items: [1, 2, 3].map(i => ({ title: `Dl ${i}`, icon: 'download', tags: ['2 MB/s'] })) }), />2 MB\/s</);   // no viewer, unchanged
+});
+
 test('shelf: a next step opens from the whole tile, and the arrows start with nowhere to go back to', () => {
   const out = html({ type: 'shelf', items: Array.from({ length: 8 }, (_, i) => ({ title: `T${i}`, badge: 'Ready', href: 'http://sonarr', cta: { label: 'Open in Plex', href: 'http://plex/x' } })) });
   assert.match(out, /href="http:\/\/plex\/x"/); assert.doesNotMatch(out, /href="http:\/\/sonarr"/); assert.match(out, /Open in Plex/);

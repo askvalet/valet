@@ -591,6 +591,13 @@ function StallLine({ m, stall, card, run }: { m: MediaItem; stall: Stall; card: 
   );
 }
 
+/** A row's one line under the title. A stream leads with who's watching, as the banner does, so a row is still told apart
+ *  by person; the stream's quality follows and is what truncates first. */
+const rowLine = (m: MediaItem) => {
+  const who = m.user ? `${m.user}${m.device ? ` on ${m.device}` : ''}${m.state === 'paused' ? ' · Paused' : ''}` : undefined;
+  return [who, ...(m.tags?.length ? m.tags : [m.subtitle])].filter(Boolean).join(' · ');
+};
+
 /** Banners suit something to watch; a pile of downloads, or three of anything, reads better as rows, and rows are a list. */
 const mediaRows = (card: MediaCard) => card.items.length > 2 || (card.items.length > 0 && card.items.every(m => m.icon === 'download'));
 
@@ -610,7 +617,7 @@ function Media({ card, run }: { card: MediaCard; run?: RunAction }) {
             {m.image ? <Art src={m.image} className="h-12 w-8 shrink-0 rounded-thumb object-cover" /> : <span className="grid h-12 w-8 shrink-0 place-items-center rounded-thumb bg-fill-2 text-muted-foreground"><Icon name={m.icon ?? 'film'} className="size-icon" /></span>}
             <div className="min-w-0 flex-1">
               <div className="truncate text-item font-medium">{m.title}</div>
-              {stall ? <StallLine m={m} stall={stall} card={card} run={run} /> : <div className="truncate text-meta text-muted-foreground">{m.tags?.join(' · ') ?? m.subtitle}</div>}
+              {stall ? <StallLine m={m} stall={stall} card={card} run={run} /> : <div className="truncate text-meta text-muted-foreground">{rowLine(m)}</div>}
             </div>
             {m.pct != null && <Counter value={`${Math.floor(m.pct * 100)}%`} className="shrink-0 text-item font-medium" />}
           </div></RowSlot>
