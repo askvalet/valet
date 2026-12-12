@@ -183,6 +183,7 @@ export const media: Record<string, Fixture> = {
     states: [
       { widget: 'streams', state: 'one', label: 'One stream', http: tautulliAnswer(SESSIONS.slice(0, 1)) },
       { widget: 'streams', state: 'paused', label: 'Paused', http: tautulliAnswer([{ ...SESSIONS[0], state: 'paused' }]) },
+      { widget: 'streams', state: 'three', label: 'Three or more streams', http: tautulliAnswer([...SESSIONS, session(2, { state: 'paused' })]) },
       { widget: 'streams', state: 'buffering', label: 'Buffering', http: tautulliAnswer([{ ...SESSIONS[1], state: 'buffering' }]) },
       { widget: 'streams', state: 'empty', label: 'Nothing playing', http: tautulliAnswer([]) },
       { widget: 'people', state: 'idle', label: 'Nobody on right now', http: tautulliAnswer([]) },

@@ -5,6 +5,10 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed
+
+- Now Playing with three or more streams still says who's watching. Each row leads with the viewer and their device, as a single stream's banner does, ahead of the quality. ([#50](https://github.com/askvalet/valet/issues/50))
+
 ## [0.9.2] - 2026-12-06
 
 ### Security
