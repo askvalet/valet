@@ -3,7 +3,7 @@
 // groups stay as sections. Every key, token and password found is taken out: the config gets `${NAME}`, and the values
 // are handed over separately for .env. These files are someone else's and may be anyone's: each reader takes only the
 // shapes it knows, says what it left, and has no pattern that can be made to crawl.
-import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -28,11 +28,17 @@ const str = (v: unknown, max = 300) => typeof v === 'string' && v.trim() ? v.tri
 const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+// read at most a byte past the limit, so a file can't grow past it between a size check and the read
 function text(path: string) {
-  let size: number;
-  try { size = statSync(path).size; } catch { throw new Error(`${path} can't be read`); }
-  if (size > MAX_FILE) throw new Error(`${path} is over 5 MB, which no dashboard's config is`);
-  return readFileSync(path, 'utf8');
+  let fd: number;
+  try { fd = openSync(path, 'r'); } catch { throw new Error(`${path} can't be read`); }
+  try {
+    const buf = Buffer.alloc(MAX_FILE + 1);
+    let n = 0, got: number;
+    while (n < buf.length && (got = readSync(fd, buf, n, buf.length - n, null)) > 0) n += got;
+    if (n > MAX_FILE) throw new Error(`${path} is over 5 MB, which no dashboard's config is`);
+    return buf.toString('utf8', 0, n);
+  } finally { closeSync(fd); }
 }
 function yamlOf(path: string) { const t = text(path); try { return parse(t) as unknown; } catch (e) { throw new Error(`${path} isn't valid YAML: ${(e as Error).message.split('\n')[0]}`); } }
 function jsonOf(path: string) { const t = text(path); try { return JSON.parse(t) as unknown; } catch (e) { throw new Error(`${path} isn't valid JSON: ${(e as Error).message.slice(0, 120)}`); } }

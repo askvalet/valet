@@ -85,6 +85,18 @@ test('init: never writes over a config, only over the untouched starter, and --p
   assert.equal((await quietly(() => initCommand(['--wat'], fresh, registry, offline))).code, 1);
 });
 
+test('init: a starter edited while init looks for apps is left alone, unless --force', async () => {
+  const d = await dir(), path = join(d, 'config.yaml');
+  const editing = (async () => { await writeFile(path, 'title: Mine\n'); throw new TypeError('fetch failed'); }) as typeof fetch;
+  await writeFile(path, STARTER);
+  const left = await quietly(() => initCommand(['--docker', 'http://nothing.test:9'], path, registry, editing));
+  assert.equal(left.code, 1); assert.match(left.err, /changed while init was looking for apps/);
+  assert.equal(await readFile(path, 'utf8'), 'title: Mine\n');
+  await writeFile(path, STARTER);
+  assert.equal((await quietly(() => initCommand(['--force', '--docker', 'http://nothing.test:9'], path, registry, editing))).code, 0);
+  assert.equal(await readFile(path, 'utf8'), STARTER);
+});
+
 // ── import ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const SECRETS = ['plex-token-made-up-1234', 'seerr-key-made-up-5678', 'pihole-app-pw-made-up', 'hunter2pass', 'abc12345', 'dashy-pihole-made-up', 'qbit-pass-made-up', 'sonarr-made-up-key-0001'];
@@ -208,8 +220,12 @@ test('import: a malformed or hostile file is a clear message, never a crash or a
     ['homepage', await file('e.yml', 'Media: {}'), /should be a list of groups/],
     ['homepage', d, /no services\.yaml/],
     ['homepage', join(d, 'missing'), /can't be read/],
+    ['heimdall', await file('h.json', ' '.repeat(5 * 2 ** 20 + 1)), /over 5 MB/],
   ];
   for (const [s, p, why] of bad) assert.throws(() => SOURCES[s].read(p), why, `${s} ${p}`);
+  // exactly at the limit is read
+  const edge = await file('i.json', '[]' + ' '.repeat(5 * 2 ** 20 - 2));
+  try { SOURCES.heimdall.read(edge); } catch (e) { assert.doesNotMatch((e as Error).message, /over 5 MB/); }
   // the wrong shapes deep inside are skipped, a group may be called anything, and a long line of junk doesn't crawl
   const odd = await file('f.yml', `- __proto__:\n    - X: { href: "https://x.example.com" }\n    - Y: 3\n    - [1, 2]\n- constructor: 5\n- Z:\n    - W: { href: "${'{{'.repeat(20_000)}x" }\n`);
   const t0 = performance.now(), r = convert(SOURCES.homepage.read(odd), registry, 'Homepage');

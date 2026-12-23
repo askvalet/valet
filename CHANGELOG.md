@@ -7,6 +7,8 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ### Changed
 
+- `valet init` no longer replaces the starter config if it was edited while init was looking for apps. It reads the file again through the handle it writes with, and says to run init again (or `--force`).
+- `valet import` reads at most 5 MB of a file, whatever its size said a moment before.
 - Dependency updates: Hono 4.13.27 (GHSA for its AWS Lambda adapters; Valet runs on Node, so it wasn't affected), Motion 15, the AI SDK's MCP client, Hono's Node server, Lucide 1.93 and tailwind-merge 3.7.3; for the docs site, parse5 8.1.1, postcss-selector-parser 7.2.1, and css-select 7 with domutils 4.1.2 for their security fixes (build time only: the site is static).
 
 ## [0.10.0] - 2026-12-17

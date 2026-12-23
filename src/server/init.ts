@@ -2,7 +2,7 @@
 // containers there are (discover.ts), gives each app Valet knows its few lines with `${NAME}` where a secret goes, lays
 // them out by kind, and says which names .env needs. With nothing found it's the starter config. A secret's value is
 // never asked for and never written.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, ftruncateSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { flags } from './cli.ts';
@@ -84,13 +84,24 @@ export async function initCommand(args: string[], path: string, registry: Record
   const f = flags(args, ['force', 'print'], ['docker']), print = f.on.has('print');
   if (f.bad || f.rest.length) { console.error(`${f.bad ?? 'usage'}: init [--docker <socket proxy url>] [--print] [--force]`); return 1; }
   // the starter Valet wrote itself on first start holds nothing of anyone's, so it isn't an overwrite to replace it
-  const there = existsSync(path), untouched = there && readFileSync(path, 'utf8') === STARTER;
-  if (!print && there && !untouched && !f.on.has('force')) { console.error(`${path} is already there, and init won't write over it. --print shows what it would write; --force replaces the file.`); return 1; }
+  const force = f.on.has('force'), there = existsSync(path), untouched = there && readFileSync(path, 'utf8') === STARTER;
+  if (!print && there && !untouched && !force) { console.error(`${path} is already there, and init won't write over it. --print shows what it would write; --force replaces the file.`); return 1; }
   const made = await starting(registry, { docker: f.given.docker, fetch: get });
   const say = print ? console.error : console.log;   // with --print, stdout is the file and nothing else
   if (print) console.log(made.yaml);
   else {
-    try { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, made.yaml, { mode: 0o600, flag: there ? 'w' : 'wx' }); }
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      if (!there) writeFileSync(path, made.yaml, { mode: 0o600, flag: 'wx' });
+      else {
+        // looking for apps takes a while: the file is read again through the handle that writes it, so an edit made meanwhile isn't lost
+        const fd = openSync(path, 'r+');
+        try {
+          if (!force && readFileSync(fd, 'utf8') !== STARTER) { console.error(`${path} changed while init was looking for apps, so it wasn't replaced. Run init again, or --force.`); return 1; }
+          ftruncateSync(fd, 0); writeSync(fd, made.yaml, 0);
+        } finally { closeSync(fd); }
+      }
+    }
     catch (e) { console.error(`${path} can't be written (${(e as NodeJS.ErrnoException).code ?? (e as Error).message}). --print shows the config instead.`); return 1; }
   }
   const wrote = print ? 'This is' : `Wrote ${path}:`;
