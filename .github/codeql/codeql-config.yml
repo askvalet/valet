@@ -1,8 +1,10 @@
-# Scan what ships in the image. The docs site's build scripts, the demo's build and the tests run on a developer's
-# machine against fixed, local inputs, and none of them reaches the image (see .dockerignore).
+# Scan what ships in the image. The docs site's build scripts, the film and GIF recorders, the demo's build and voices,
+# and the tests run on a developer's machine against fixed, local inputs, and none of them reaches the image (see .dockerignore).
 name: Valet
 paths-ignore:
   - website/scripts
   - website/samples
+  - website/film
   - demo/static
+  - demo/voices.mjs
   - test

@@ -93,10 +93,10 @@ export async function withAttachments(messages: UIMessage[], o: { see?: boolean;
       if (texts >= MAX_TEXTS) continue;
       // a few bytes more than fits, to know whether it was cut; four per character at most in UTF-8
       const want = Math.min(TEXT_CHARS, room), full = () => note('the files before it already fill the room for files');
-      if (want <= 0) { if (/^text\/|json|xml|yaml|csv|markdown/.test(f.type)) full(); continue; }
+      if (want <= 0) { if (f.type.startsWith('text/') || /json|xml|yaml|csv|markdown/.test(f.type)) full(); continue; }
       const head = await f.head(want * 4 + 4).catch(() => undefined);
       const text = head && textOf(head);
-      if (text === undefined) { if (/^text\/|json|xml|yaml|csv/.test(f.type) && head) note('it is not plain UTF-8 text'); continue; }
+      if (text === undefined) { if ((f.type.startsWith('text/') || /json|xml|yaml|csv/.test(f.type)) && head) note('it is not plain UTF-8 text'); continue; }
       // a sliver of a long file is no use: what's left has to hold the whole of it, or at least a couple of thousand characters
       if (want < Math.min(2000, text.length)) { full(); continue; }
       // a cut file stops at a line, when there's one in its last tenth
