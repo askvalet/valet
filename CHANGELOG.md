@@ -5,6 +5,10 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency updates: Hono 4.13.27 (GHSA for its AWS Lambda adapters; Valet runs on Node, so it wasn't affected), Motion 15, the AI SDK's MCP client, Hono's Node server, Lucide 1.93 and tailwind-merge 3.7.3; for the docs site, parse5 8.1.1, postcss-selector-parser 7.2.1, and css-select 7 with domutils 4.1.2 for their security fixes (build time only: the site is static).
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
