@@ -5,15 +5,15 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Added
-
-- The Jellystat card works with Jellystat 2, the .NET rewrite, which has no `/stats/getViewsByLibraryType`, so the card answered with an error. It adds up Jellystat 2's plays per library by library type instead, and Jellystat 1.x keeps working: the card follows whichever answers. Your API key works with both. ([#70](https://github.com/askvalet/valet/issues/70))
-
 ### Changed
 
 - `valet init` no longer replaces the starter config if it was edited while init was looking for apps. It reads the file again through the handle it writes with, and says to run init again (or `--force`).
 - `valet import` reads at most 5 MB of a file, whatever its size said a moment before.
-- Dependency updates: Hono 4.13.27 (GHSA for its AWS Lambda adapters; Valet runs on Node, so it wasn't affected), Motion 15, the AI SDK's MCP client, Hono's Node server, Lucide 1.93 and tailwind-merge 3.7.3; for the docs site, parse5 8.1.1, postcss-selector-parser 7.2.1, and css-select 7 with domutils 4.1.2 for their security fixes (build time only: the site is static).
+- Dependency updates: Hono 4.13.27 (GHSA for its AWS Lambda adapters; Valet runs on Node, so it wasn't affected), Motion 15, the AI SDK's MCP client, Hono's Node server, Lucide 1.93, tailwind-merge 3.7.3, the AI SDK 7.1, Radix UI 1.9.1, Vite 8.4.5, Blossom Carousel 1.9.1 and tw-animate-css 1.5.0; for the docs site, parse5 8.1.1, postcss-selector-parser 7.2.1, and css-select 7 with domutils 4.1.2 for their security fixes (build time only: the site is static).
+
+### Fixed
+
+- The Jellystat card works with Jellystat 2, the .NET rewrite, which has no `/stats/getViewsByLibraryType`, so the card answered with an error. It adds up Jellystat 2's plays per library by library type instead, and Jellystat 1.x keeps working: the card follows whichever answers. Your API key works with both. ([#70](https://github.com/askvalet/valet/issues/70))
 
 ## [0.10.0] - 2026-12-17
 
