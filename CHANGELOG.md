@@ -5,6 +5,10 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+
+- The Jellystat card works with Jellystat 2, the .NET rewrite, which has no `/stats/getViewsByLibraryType`, so the card answered with an error. It adds up Jellystat 2's plays per library by library type instead, and Jellystat 1.x keeps working: the card follows whichever answers. Your API key works with both. ([#70](https://github.com/askvalet/valet/issues/70))
+
 ### Changed
 
 - `valet init` no longer replaces the starter config if it was edited while init was looking for apps. It reads the file again through the handle it writes with, and says to run init again (or `--force`).

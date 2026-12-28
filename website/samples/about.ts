@@ -71,7 +71,7 @@ export const ABOUT: Record<string, string> = {
   indexers: 'Prowlarr and Bazarr keep track of indexers and subtitle providers. This shows each one\'s health, and the assistant can retest the failing ones.',
   jackett: 'Jackett proxies torrent indexers. This shows how many it has and how many have errors.',
   jellyfin: 'Jellyfin is a media server. This shows what\'s playing and on which screen, what you\'re partway through, what was just added and how big the library is, and lets the assistant search it and stop a stream, after asking.',
-  jellystat: 'Jellystat tracks Jellyfin viewing. This shows plays of films, episodes, songs and other items over 30 days.',
+  jellystat: 'Jellystat tracks Jellyfin viewing. This shows plays of films, episodes, songs and other items over 30 days. It works with Jellystat 2 (the .NET rewrite, which counts plays by library) and with 1.x, and needs an API key from either.',
   karakeep: 'Karakeep saves links and notes to read later. This shows what you saved and a pile to read, and lets the assistant search, summarize and save.',
   kavita: 'Kavita is a reading server for books, comics and manga. This shows what you\'re in the middle of with how far along, and what was added lately, with covers, and lets the assistant search the library and say what you\'re reading.',
   kiwix: 'Kiwix serves offline copies of Wikipedia, Project Gutenberg, iFixit and other books. This shows the books with their article counts and a random article with its first paragraph, a new one each hour, and puts the library in ⌘K\'s search. The assistant can search it and read an article to answer from, with the link to cite.',

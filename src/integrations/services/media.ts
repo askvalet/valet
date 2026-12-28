@@ -6,6 +6,14 @@ const key = { key: z.string().optional() };
 const header = (name: string, v?: string): Record<string, string> => v ? { [name]: v } : {};
 const sum = (...n: unknown[]) => n.reduce<number>((a, v) => a + (Number(v) || 0), 0);
 
+// Jellystat 2's plays per library, every page of them, added up by library type into 1.x's four kinds
+const jellystatKind: Record<string, string> = { Movies: 'Movie', Series: 'Series', Music: 'Audio' };
+const jellystatViews = (d: Record<string, any>) => {
+  const v: Record<string, number> = { Movie: 0, Series: 0, Audio: 0, Other: 0 };
+  for (const [k, page] of Object.entries(d)) if (k.startsWith('v2')) for (const l of page?.data ?? []) v[jellystatKind[l?.type] ?? 'Other'] += Number(l?.playCount) || 0;
+  return v;
+};
+
 // Tdarr keeps each state in two tables, transcodes and health checks
 const tdarrCount = (s: any, n: number) => Number.parseInt(s?.[`table${n}ViewableCount`] || s?.[`table${n}Count`], 10) || 0;
 
@@ -52,11 +60,30 @@ export default [
   // Who's watching and listening
   service({
     type: 'jellystat', name: 'Jellystat', icon: 'chart', auth: { header: 'X-API-Token' },
-    get: { views: '/stats/getViewsByLibraryType?days=30' },
-    stats: d => [{ label: 'Movies (30 days)', value: d.views?.Movie ?? 0 }, { label: 'Episodes (30 days)', value: d.views?.Series ?? 0 },
-      { label: 'Songs (30 days)', value: d.views?.Audio ?? 0 }, { label: 'Other (30 days)', value: d.views?.Other ?? 0 }],
-    sample: { views: { Audio: 1240, Movie: 38, Series: 212, Other: 4 } },
-    expect: { 'Movies (30 days)': 38, 'Songs (30 days)': '1,240' },
+    // Jellystat 2, the .NET rewrite (issue #70), has no /stats/getViewsByLibraryType: it gives plays per library, a page at a
+    // time, each with its library's type. Both are asked for; whichever answers decides, so a 1.x server keeps working.
+    get: { v1: { path: '/stats/getViewsByLibraryType?days=30', optional: true }, v2: { path: '/Stats/LibraryStats?days=30', optional: true } },
+    then: d => {
+      const first = d.v2?.data;
+      if (Array.isArray(first)) {
+        // the server picks the page size (5); the rest of the libraries, up to 30, which covers any homelab
+        const pages = first.length ? Math.min(Math.ceil((Number(d.v2.count) || 0) / first.length), 6) : 0;
+        return Object.fromEntries(Array.from({ length: Math.max(pages - 1, 0) }, (_, i) => [`v2p${i + 2}`, { path: `/Stats/LibraryStats?days=30&page=${i + 2}`, optional: true }]));
+      }
+      if (d.v1 && typeof d.v1 === 'object') return {};
+      throw new Error("Jellystat didn't answer at /stats/getViewsByLibraryType (1.x) or /Stats/LibraryStats (2.x): check url and key");
+    },
+    stats: d => {
+      const v = Array.isArray(d.v2?.data) ? jellystatViews(d) : d.v1;
+      return [{ label: 'Movies (30 days)', value: v?.Movie ?? 0 }, { label: 'Episodes (30 days)', value: v?.Series ?? 0 },
+        { label: 'Songs (30 days)', value: v?.Audio ?? 0 }, { label: 'Other (30 days)', value: v?.Other ?? 0 }];
+    },
+    sample: {
+      v2: { count: 7, data: [{ name: 'Music', type: 'Music', playCount: 1000 }, { name: 'Shows', type: 'Series', playCount: 150 }, { name: 'Anime', type: 'Series', playCount: 62 },
+        { name: 'Films', type: 'Movies', playCount: 30 }, { name: 'Family', type: 'Home Videos', playCount: 4 }] },
+      v2p2: { count: 7, data: [{ name: 'Live', type: 'Music', playCount: 240 }, { name: '4K', type: 'Movies', playCount: 8 }] },
+    },
+    expect: { 'Movies (30 days)': 38, 'Episodes (30 days)': 212, 'Songs (30 days)': '1,240', 'Other (30 days)': 4 },
   }),
   service({
     type: 'tracearr', name: 'Tracearr', icon: 'play', auth: 'bearer',
