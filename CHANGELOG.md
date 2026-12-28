@@ -5,6 +5,8 @@ Notable changes to Valet. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-28
+
 ### Changed
 
 - `valet init` no longer replaces the starter config if it was edited while init was looking for apps. It reads the file again through the handle it writes with, and says to run init again (or `--force`).
@@ -488,7 +490,8 @@ From an audit before the first release. Everyone signed in has to sign in once m
 - 3D models of the home and the PC, cameras, a thermostat and a calendar.
 - MCP servers as assistant tools, and single-file community integrations.
 
-[Unreleased]: https://github.com/askvalet/valet/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/askvalet/valet/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/askvalet/valet/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/askvalet/valet/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/askvalet/valet/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/askvalet/valet/compare/v0.9.1...v0.9.2
