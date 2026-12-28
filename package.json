@@ -35,7 +35,7 @@
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.107",
